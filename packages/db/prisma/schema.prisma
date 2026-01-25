@@ -1,0 +1,81 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  role      String   // student, senior, admin
+  createdAt DateTime @default(now())
+
+  requests  Request[]
+  approvals Approval[]
+}
+
+model Rule {
+  id        String   @id @default(uuid())
+  event     String   // request.created
+  createdAt DateTime @default(now())
+
+  conditions Condition[]
+  actions    Action[]
+}
+
+model Condition {
+  id     String @id @default(uuid())
+  field  String // days, role
+  op     String // >, =, <
+  value  String
+
+  ruleId String
+  rule   Rule   @relation(fields: [ruleId], references: [id])
+}
+
+model Action {
+  id     String @id @default(uuid())
+  type   String // REQUIRE_APPROVAL, AUTO_APPROVE
+  value  String? // role name if needed
+
+  ruleId String
+  rule   Rule   @relation(fields: [ruleId], references: [id])
+}
+
+model Request {
+  id        String   @id @default(uuid())
+  type      String   // leave_request
+  status    String   // PENDING, APPROVED
+  payload   Json
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+
+  approval  Approval?
+}
+
+model Approval {
+  id        String   @id @default(uuid())
+  status    String   // PENDING, APPROVED, REJECTED
+  createdAt DateTime @default(now())
+
+  requestId String   @unique
+  request   Request @relation(fields: [requestId], references: [id])
+
+  approverId String?
+  approver   User?   @relation(fields: [approverId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  entityId  String
+  createdAt DateTime @default(now())
+}

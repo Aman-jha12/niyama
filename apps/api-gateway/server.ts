@@ -1,5 +1,5 @@
-import express from 'express';
-
+import * as express from 'express';
+import router from './src/routes/index';
 const app = express();
 
 
@@ -9,5 +9,6 @@ app.get('/health', (req, res) => {
   res.status(200).send('OK');
 });
 
+app.routes("/api",router);
 
 export default app;

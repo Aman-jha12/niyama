@@ -2,6 +2,7 @@
   "name": "niyama",
   "private": true,
   "scripts": {
+    "prisma:generate": "pnpm --filter @repo/db prisma:generate",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
