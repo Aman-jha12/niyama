@@ -20,9 +20,14 @@ export const createUser = async (req: Request, res: Response) => {
 };
 
 export const getAllUsers = async (_req: Request, res: Response) => {
-  const users = await prisma.user.findMany({
+  try{
+    const users = await prisma.user.findMany({
     orderBy: { createdAt: "desc" },
   });
 
   return res.json(users);
+}
+  catch (err) {
+    return res.status(500).json({ message: "Internal server error" });
+  }
 };
