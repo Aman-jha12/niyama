@@ -1,5 +1,6 @@
 import prisma from "@repo/db";
 import { Request, Response } from "express";
+import { auditQueue } from "@repo/queue";
 
 export const decideApproval = async (req: Request, res: Response) => {
   try {
@@ -33,17 +34,18 @@ export const decideApproval = async (req: Request, res: Response) => {
       });
     }
 
-    // 2) Update approval
-const approver = await prisma.user.findUnique({
-  where: { id: approverId }
-});
+    // 2) Validate approver exists
+    const approver = await prisma.user.findUnique({
+      where: { id: approverId },
+    });
 
-if (!approver) {
-  return res.status(400).json({ message: "Invalid approverId (user not found)" });
-}
+    if (!approver) {
+      return res
+        .status(400)
+        .json({ message: "Invalid approverId (user not found)" });
+    }
 
-
-
+    // 3) Update approval
     const updatedApproval = await prisma.approval.update({
       where: { requestId },
       data: {
@@ -52,19 +54,28 @@ if (!approver) {
       },
     });
 
-    // 3) Update request status if approved
+    // 4) Update request + audit depending on decision
     if (decision === "APPROVED") {
       await prisma.request.update({
         where: { id: requestId },
         data: { status: "APPROVED" },
       });
+
+      await auditQueue.add("approval.approved", {
+        action: "APPROVAL_APPROVED",
+        entityId: updatedApproval.id,
+      });
     }
 
-    // Optional: if rejected, keep request pending or mark as rejected
     if (decision === "REJECTED") {
       await prisma.request.update({
         where: { id: requestId },
-        data: { status: "PENDING" }, // you can also use "REJECTED" later
+        data: { status: "PENDING" }, // later we can add "REJECTED"
+      });
+
+      await auditQueue.add("approval.rejected", {
+        action: "APPROVAL_REJECTED",
+        entityId: updatedApproval.id,
       });
     }
 
