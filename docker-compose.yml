@@ -19,5 +19,33 @@ services:
     ports:
       - "6379:6379"
 
+  api-gateway:
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+    container_name: niyama-api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/niyama"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
+    depends_on:
+      - postgres
+      - redis
+
+  audit-worker:
+    build:
+      context: .
+      dockerfile: apps/audit-worker/Dockerfile
+    container_name: niyama-audit-worker
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/niyama"
+      REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
+    depends_on:
+      - postgres
+      - redis
+
 volumes:
   niyama_pg:
