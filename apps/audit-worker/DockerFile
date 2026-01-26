@@ -1,0 +1,12 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY . .
+
+RUN corepack enable && pnpm install
+
+RUN pnpm build --filter @repo/db
+RUN pnpm build --filter @repo/queue
+
+CMD ["pnpm", "--filter", "audit-worker", "dev"]
