@@ -1,5 +1,7 @@
 import prisma from "@repo/db";
 import { Request, Response } from "express";
+import { auditQueue } from "@repo/queue";
+  
 
 // Helper: compare based on operator
 const compare = (left: any, op: string, right: any) => {
@@ -56,6 +58,12 @@ export const createRequest = async (req: Request, res: Response) => {
       },
     });
 
+    await auditQueue.add("request.created", {
+  action: "REQUEST_CREATED",
+  entityId: createdRequest.id,
+});
+
+
     // ✅ Step 2: Fetch rules for this event
     const rules = await prisma.rule.findMany({
       where: { event: "request.created" },
@@ -79,6 +87,11 @@ export const createRequest = async (req: Request, res: Response) => {
           },
         });
 
+        await auditQueue.add("approval.required", {
+  action: "APPROVAL_REQUIRED",
+  entityId: approval.id,
+});
+
         return res.status(201).json({
           requestId: createdRequest.id,
           status: "PENDING",
@@ -94,6 +107,10 @@ export const createRequest = async (req: Request, res: Response) => {
           where: { id: createdRequest.id },
           data: { status: "APPROVED" },
         });
+await auditQueue.add("request.auto_approved", {
+  action: "REQUEST_AUTO_APPROVED",
+  entityId: createdRequest.id,
+});
 
         return res.status(201).json({
           requestId: updated.id,
@@ -105,17 +122,23 @@ export const createRequest = async (req: Request, res: Response) => {
     }
 
     // ✅ Step 5: No rule matched → default AUTO_APPROVE
-    const updated = await prisma.request.update({
-      where: { id: createdRequest.id },
-      data: { status: "APPROVED" },
-    });
+const updated = await prisma.request.update({
+  where: { id: createdRequest.id },
+  data: { status: "APPROVED" },
+});
 
-    return res.status(201).json({
-      requestId: updated.id,
-      status: updated.status,
-      decision: "AUTO_APPROVE",
-      matchedRuleId: null,
-    });
+await auditQueue.add("request.auto_approved", {
+  action: "REQUEST_AUTO_APPROVED",
+  entityId: updated.id,
+});
+
+return res.status(201).json({
+  requestId: updated.id,
+  status: updated.status,
+  decision: "AUTO_APPROVE",
+  matchedRuleId: null,
+});
+
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: "Internal server error" });
