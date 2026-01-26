@@ -1,135 +1,275 @@
-# Turborepo starter
+# 🚀 Niyama
 
-This Turborepo starter is maintained by the Turborepo core team.
+**Niyama** is a backend-first **Rule + Approval Workflow Engine**.
 
-## Using this example
+It helps apps avoid hard-coded business rules by allowing them to define rules dynamically like:
 
-Run the following command:
+> **WHEN** something happens  
+> **IF** some conditions match  
+> **THEN** perform an action (auto approve / require approval)
 
-```sh
-npx create-turbo@latest
-```
+✅ No redeploy required when rules change.
 
-## What's inside?
+---
 
-This Turborepo includes the following packages/apps:
+## 🧠 Problem Statement (Simple)
 
-### Apps and Packages
+Normally, backend rules are written in code like this:
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+```ts
+if (payload.days > 3) {
+  requireApproval();
+}
+Now when rule changes, developer must:
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+change code
 
-### Utilities
+redeploy backend
 
-This Turborepo has some additional tools already setup for you:
+risk breaking things
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+✅ Niyama solves this:
+Rules are stored in DB and can be changed anytime:
 
-### Build
+If days > 3 ⇒ approval required
 
-To build all apps and packages, run the following command:
+If days <= 3 ⇒ auto approve
 
-```
-cd my-turborepo
+✅ Key Features
+Rule Engine
+Rules stored in DB
 
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
+Conditions with operators: >, <, =
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
+Event-based rule matching (request.created)
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+Workflow Engine (Approval System)
+Auto approval if no rule matches
 
-```
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
+Approval required when rule matches
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-```
+Approver can approve/reject
 
-### Develop
+Async Processing (BullMQ + Redis)
+Audit logs are written asynchronously
 
-To develop all apps and packages, run the following command:
+API response remains fast
 
-```
-cd my-turborepo
+Worker processes jobs in background
 
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
+🏗️ Architecture Diagram
+                ┌──────────────────────────────┐
+                │          Client              │
+                │ (Postman / Frontend / UI)    │
+                └───────────────┬──────────────┘
+                                │ HTTP
+                                ▼
+                ┌──────────────────────────────┐
+                │        API Gateway           │
+                │   (Express + TypeScript)     │
+                │                              │
+                │ - /users                      │
+                │ - /rules                      │
+                │ - /requests                   │
+                │ - /approvals                  │
+                └───────────────┬──────────────┘
+                                │ Prisma
+                                ▼
+                ┌──────────────────────────────┐
+                │         PostgreSQL           │
+                │ Users, Rules, Requests,      │
+                │ Approvals, AuditLogs         │
+                └──────────────────────────────┘
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
+                                │
+                                │ BullMQ Job (Audit)
+                                ▼
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+                ┌──────────────────────────────┐
+                │          Redis               │
+                │      (BullMQ Queue)          │
+                └───────────────┬──────────────┘
+                                │
+                                ▼
+                ┌──────────────────────────────┐
+                │        Audit Worker          │
+                │       (BullMQ Worker)        │
+                │ Writes AuditLog to DB        │
+                └──────────────────────────────┘
+📂 Repo Structure (Turborepo)
+niyama/
+├── apps/
+│   ├── api-gateway/         # main HTTP server
+│   └── audit-worker/        # background worker consuming BullMQ jobs
+│
+├── packages/
+│   ├── db/                  # Prisma client + schema
+│   └── queue/               # BullMQ queue setup
+│
+├── docker-compose.yml
+└── README.md
+🧩 Database Entities (High Level)
+User: people who submit requests / approve requests
 
-```
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
+Rule: stores rule event and logic
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
+Condition: rule conditions (field, operator, value)
 
-### Remote Caching
+Action: rule actions (require approval, auto approve)
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+Request: user submitted request
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+Approval: approval flow for request
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+AuditLog: event log written asynchronously via BullMQ
 
-```
-cd my-turborepo
+🔥 Main Flow (How Niyama Works)
+✅ Create Rule
+Admin creates rule:
 
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
+event: request.created
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
+condition: days > 3
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
+action: REQUIRE_APPROVAL
 
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
+✅ Create Request
+User creates request with payload { days: 5 }
 
-```
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
+Niyama:
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
+stores request
 
-## Useful Links
+evaluates rule
 
-Learn more about the power of Turborepo:
+creates approval if rule matched
 
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+else auto-approves
+
+✅ Approve Request
+Approver approves/rejects request.
+
+⚙️ Installation & Setup
+✅ Prerequisites
+Node.js 18+ / 20+
+
+pnpm
+
+Docker
+
+1) Install dependencies
+pnpm install
+2) Start Postgres +DB & Redis
+docker compose up -d
+3) Run migrations
+pnpm --filter @repo/db prisma migrate dev
+4) Start Audit Worker
+pnpm dev --filter audit-worker
+5) Start API Gateway
+pnpm dev --filter api-gateway
+✅ API Endpoints
+Base URL:
+
+http://localhost:3000/api
+🟦 Health Check
+GET /health
+http://localhost:3000/health
+👤 Users
+✅ Create User
+POST /users
+
+Body:
+
+{
+  "name": "Aman",
+  "role": "student"
+}
+✅ Get All Users
+GET /users
+
+📜 Rules
+✅ Create Rule
+POST /rules
+
+Body:
+
+{
+  "event": "request.created",
+  "conditions": [
+    { "field": "days", "op": ">", "value": "3" }
+  ],
+  "actions": [
+    { "type": "REQUIRE_APPROVAL", "value": "senior" }
+  ]
+}
+✅ Get All Rules
+GET /rules
+
+📨 Requests
+✅ Create Request
+POST /requests
+
+Body:
+
+{
+  "type": "leave_request",
+  "userId": "<USER_ID>",
+  "payload": {
+    "days": 5,
+    "reason": "personal"
+  }
+}
+✅ Get Request By ID
+GET /requests/:id
+
+✅ Approvals
+✅ Approve / Reject Request
+POST /approvals/:requestId
+
+Body:
+
+{
+  "approverId": "<APPROVER_ID>",
+  "decision": "APPROVED"
+}
+⚡ Audit Logging (BullMQ)
+Audit logs are pushed asynchronously:
+
+API adds job to Redis queue
+
+audit-worker consumes job
+
+saves in AuditLog table
+
+Example worker log:
+
+✅ Audit saved: REQUEST_CREATED (uuid)
+🏁 Project Status
+✅ MVP Completed:
+
+Users
+
+Rules
+
+Request evaluation
+
+Approval flow
+
+BullMQ audit logs
+
+📌 Future Improvements (Optional)
+Zod validation
+
+Auth + RBAC
+
+gRPC internal communication
+
+Next.js dashboard
+
+Dockerize all services in prod mode
+
+Deploy on AWS EC2
+
+👨‍💻 Author
+Built by Aman
+Project: Niyama
