@@ -1,5 +1,7 @@
 import prisma from "@repo/db";
 import { Request, Response } from "express";
+import { auditQueue } from "@repo/queue";
+
 
 export const createRule = async (req: Request, res: Response) => {
   try {
@@ -33,6 +35,12 @@ export const createRule = async (req: Request, res: Response) => {
         actions: true,
       },
     });
+
+await auditQueue.add("rule.created", {
+  action: "RULE_CREATED",
+  entityId: rule.id,
+});
+
 
     return res.status(201).json(rule);
   } catch (err) {
