@@ -1,0 +1,19 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# copy everything (monorepo)
+COPY . .
+
+# install dependencies
+RUN corepack enable && pnpm install
+
+# build db + queue packages (needed for types/dist)
+RUN pnpm build --filter @repo/db
+RUN pnpm build --filter @repo/queue
+
+# expose api-gateway port
+EXPOSE 3000
+
+# run api-gateway
+CMD ["pnpm", "--filter", "api-gateway", "dev"]
