@@ -1,0 +1,12 @@
+{
+  "name": "audit-worker",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@repo/db": "workspace:*",
+    "@repo/queue": "workspace:*",
+    "bullmq": "^5.67.1"
+  }
+}
